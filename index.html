@@ -14,6 +14,7 @@
     --accent-dark: #1e40af;
     --border: #e5e7eb;
     --ok: #16a34a;
+    --err: #dc2626;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -109,20 +110,20 @@
     font-family: inherit;
   }
   button:active { transform: scale(0.99); }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
   .btn-primary {
     background: var(--accent);
     color: #fff;
   }
-  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-dark); }
   .btn-apply {
     background: var(--ok);
     color: #fff;
   }
-  .btn-apply:hover { background: #15803d; }
+  .btn-apply:hover:not(:disabled) { background: #15803d; }
   .toast {
     margin-top: 12px;
     font-size: 0.9rem;
-    color: var(--ok);
     font-weight: 600;
     text-align: center;
     opacity: 0;
@@ -130,6 +131,8 @@
     min-height: 1.2em;
   }
   .toast.show { opacity: 1; }
+  .toast.ok { color: var(--ok); }
+  .toast.err { color: var(--err); }
   textarea {
     width: 100%;
     margin-top: 14px;
@@ -219,11 +222,13 @@
       <div class="actions">
         <button class="btn-apply" id="applyBtn">Оставить заявку</button>
       </div>
-      <div class="toast" id="applyToast">Заявка принята!</div>
+      <div class="toast" id="applyToast"></div>
     </div>
   </div>
 
 <script>
+  const WEBHOOK_URL = 'https://webhook.site/ee6c764a-6a7d-4692-8f1f-1274671be941';
+
   const serviceEl = document.getElementById('service');
   const urgencyEl = document.getElementById('urgency');
   const optionEls = document.querySelectorAll('.option');
@@ -250,13 +255,17 @@
     return { base, mult, optionsSum, total };
   }
 
+  function getSelectedOptions() {
+    return [...optionEls]
+      .filter(o => o.checked)
+      .map(o => o.closest('label').querySelector('span').textContent.trim());
+  }
+
   function buildSummary() {
     const { base, mult, optionsSum, total } = calc();
     const serviceName = serviceEl.selectedOptions[0].textContent.split('—')[0].trim();
     const urgencyName = urgencyEl.selectedOptions[0].textContent.split('(')[0].trim();
-    const opts = [...optionEls]
-      .filter(o => o.checked)
-      .map(o => o.closest('label').querySelector('span').textContent.trim());
+    const opts = getSelectedOptions();
 
     let text = 'Расчёт стоимости услуг\n';
     text += '— — — — — — — — — —\n';
@@ -272,9 +281,41 @@
     return text;
   }
 
+  function buildPayload() {
+    const { base, mult, optionsSum, total } = calc();
+    return {
+      contact: contactEl.value.trim(),
+      service: {
+        value: serviceEl.value,
+        name: serviceEl.selectedOptions[0].textContent.split('—')[0].trim(),
+        basePrice: base
+      },
+      urgency: {
+        value: urgencyEl.value,
+        name: urgencyEl.selectedOptions[0].textContent.split('(')[0].trim(),
+        multiplier: mult
+      },
+      options: [...optionEls].filter(o => o.checked).map(o => ({
+        name: o.closest('label').querySelector('span').textContent.trim(),
+        price: Number(o.dataset.price)
+      })),
+      optionsSum: optionsSum,
+      total: total,
+      totalFormatted: formatRub(total),
+      summary: buildSummary(),
+      submittedAt: new Date().toISOString()
+    };
+  }
+
   function update() {
     calc();
     summary.value = buildSummary();
+  }
+
+  function showApplyStatus(message, type) {
+    applyToast.textContent = message;
+    applyToast.classList.remove('ok', 'err');
+    applyToast.classList.add('show', type);
   }
 
   serviceEl.addEventListener('change', update);
@@ -295,9 +336,36 @@
     setTimeout(() => toast.classList.remove('show'), 2000);
   });
 
-  applyBtn.addEventListener('click', () => {
-    applyToast.classList.add('show');
-    setTimeout(() => applyToast.classList.remove('show'), 2500);
+  applyBtn.addEventListener('click', async () => {
+    const contact = contactEl.value.trim();
+    if (!contact) {
+      showApplyStatus('Укажите имя или Telegram для заявки', 'err');
+      return;
+    }
+
+    applyBtn.disabled = true;
+    showApplyStatus('Отправляем заявку…', 'ok');
+
+    const payload = buildPayload();
+
+    try {
+      const response = await fetch(WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (response.ok) {
+        showApplyStatus('Заявка принята! (статус ' + response.status + ')', 'ok');
+        contactEl.value = '';
+      } else {
+        showApplyStatus('Ошибка отправки: сервер ответил ' + response.status, 'err');
+      }
+    } catch (error) {
+      showApplyStatus('Ошибка сети: не удалось отправить заявку', 'err');
+    } finally {
+      applyBtn.disabled = false;
+    }
   });
 
   update();
