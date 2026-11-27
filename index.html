@@ -50,7 +50,7 @@
     font-size: 0.9rem;
     margin-bottom: 6px;
   }
-  select {
+  select, input[type="text"] {
     width: 100%;
     padding: 10px 12px;
     border: 1px solid var(--border);
@@ -59,8 +59,9 @@
     background: #fff;
     color: var(--text);
     outline: none;
+    font-family: inherit;
   }
-  select:focus { border-color: var(--accent); }
+  select:focus, input[type="text"]:focus { border-color: var(--accent); }
   .checkbox-row {
     display: flex;
     align-items: center;
@@ -105,6 +106,7 @@
     font-weight: 600;
     cursor: pointer;
     transition: background 0.15s, transform 0.05s;
+    font-family: inherit;
   }
   button:active { transform: scale(0.99); }
   .btn-primary {
@@ -112,11 +114,11 @@
     color: #fff;
   }
   .btn-primary:hover { background: var(--accent-dark); }
-  .btn-copy {
-    background: #e5e7eb;
-    color: var(--text);
+  .btn-apply {
+    background: var(--ok);
+    color: #fff;
   }
-  .btn-copy:hover { background: #d1d5db; }
+  .btn-apply:hover { background: #15803d; }
   .toast {
     margin-top: 12px;
     font-size: 0.9rem;
@@ -142,6 +144,11 @@
     display: none;
   }
   textarea.show { display: block; }
+  .contact-block {
+    margin-top: 22px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+  }
 </style>
 </head>
 <body>
@@ -203,6 +210,17 @@
 
     <div class="toast" id="toast">Расчёт скопирован в буфер обмена</div>
     <textarea id="summary" readonly></textarea>
+
+    <div class="contact-block">
+      <div class="field">
+        <label for="contact">Ваше имя или Telegram</label>
+        <input type="text" id="contact" placeholder="Например: Артём или @artem_dev">
+      </div>
+      <div class="actions">
+        <button class="btn-apply" id="applyBtn">Оставить заявку</button>
+      </div>
+      <div class="toast" id="applyToast">Заявка принята!</div>
+    </div>
   </div>
 
 <script>
@@ -213,6 +231,9 @@
   const copyBtn = document.getElementById('copyBtn');
   const toast = document.getElementById('toast');
   const summary = document.getElementById('summary');
+  const contactEl = document.getElementById('contact');
+  const applyBtn = document.getElementById('applyBtn');
+  const applyToast = document.getElementById('applyToast');
 
   const formatRub = (n) =>
     new Intl.NumberFormat('ru-RU').format(Math.round(n)) + ' ₽';
@@ -272,6 +293,11 @@
     }
     toast.classList.add('show');
     setTimeout(() => toast.classList.remove('show'), 2000);
+  });
+
+  applyBtn.addEventListener('click', () => {
+    applyToast.classList.add('show');
+    setTimeout(() => applyToast.classList.remove('show'), 2500);
   });
 
   update();
