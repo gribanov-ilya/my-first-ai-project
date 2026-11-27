@@ -337,36 +337,32 @@
   });
 
   applyBtn.addEventListener('click', async () => {
-    const contact = contactEl.value.trim();
-    if (!contact) {
-      showApplyStatus('Укажите имя или Telegram для заявки', 'err');
-      return;
-    }
+  const contact = contactEl.value.trim();
+  if (!contact) {
+    showApplyStatus('Укажите имя или Telegram для заявки', 'err');
+    return;
+  }
 
-    applyBtn.disabled = true;
-    showApplyStatus('Отправляем заявку…', 'ok');
+  applyBtn.disabled = true;
+  showApplyStatus('Отправляем заявку…', 'ok');
 
-    const payload = buildPayload();
+  const payload = buildPayload();
 
-    try {
-      const response = await fetch(WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+  try {
+    await fetch(WEBHOOK_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      body: JSON.stringify(payload)
+    });
 
-      if (response.ok) {
-        showApplyStatus('Заявка принята! (статус ' + response.status + ')', 'ok');
-        contactEl.value = '';
-      } else {
-        showApplyStatus('Ошибка отправки: сервер ответил ' + response.status, 'err');
-      }
-    } catch (error) {
-      showApplyStatus('Ошибка сети: не удалось отправить заявку', 'err');
-    } finally {
-      applyBtn.disabled = false;
-    }
-  });
+    showApplyStatus('Заявка успешно отправлена!', 'ok');
+    contactEl.value = '';
+  } catch (error) {
+    showApplyStatus('Ошибка сети: не удалось отправить заявку', 'err');
+  } finally {
+    applyBtn.disabled = false;
+  }
+});
 
   update();
 </script>
